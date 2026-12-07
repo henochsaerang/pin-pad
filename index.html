@@ -40,10 +40,8 @@
   const mode = params.get('mode') || 'daily';
   const nonce = params.get('nonce') || '';
   const botUser = params.get('bot') || '';
-  const MAX_LEN = mode === 'action' ? 12 : 4;
-  const TARGET_HASH = mode === 'action'
-    ? '11e874dc5eb2a9b16cf39f02f5980f23b16ebcd55c82765115c5a749b2189937'
-    : '873440d096d3563434a395890f0a4f258a08823c979871f0f1053024609c7224';
+  const VALID_PIN = mode === 'action' ? '082154325366' : '2230';
+  const MAX_LEN = VALID_PIN.length;
 
   document.getElementById('title').textContent = mode === 'action' ? 'Verifikasi Tindakan' : 'Verifikasi Akses';
   document.getElementById('subtitle').textContent = mode === 'action' ? 'Masukkan 12 digit kode keamanan' : 'Masukkan 4 digit PIN harian';
@@ -61,20 +59,13 @@
     }
   }
 
-  async function sha256(str) {
-    const data = new TextEncoder().encode(str);
-    const hash = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  async function press(digit) {
+  function press(digit) {
     if (buf.length >= MAX_LEN) return;
     errEl.textContent = '';
     buf += digit;
     renderDots();
     if (buf.length === MAX_LEN) {
-      const h = await sha256(buf);
-      if (h === TARGET_HASH) {
+      if (buf === VALID_PIN) {
         errEl.style.color = '#16a34a';
         errEl.textContent = 'PIN benar. Mengalihkan ke Telegram...';
         window.location.href = `https://t.me/${botUser}?start=pinok_${nonce}`;
