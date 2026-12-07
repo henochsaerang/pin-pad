@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Verifikasi PIN</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #fafafa; color: #111; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px; }
+  .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 28px 24px; width: 100%; max-width: 320px; text-align: center; }
+  h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+  p { margin: 0 0 22px; font-size: 13px; color: #666; }
+  .dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #bbb; transition: 0.08s; }
+  .dot.filled { background: #111; border-color: #111; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  button { background: #f4f4f5; color: #111; border: 1px solid #e4e4e7; border-radius: 8px; padding: 14px 0; font-size: 18px; font-weight: 500; cursor: pointer; touch-action: manipulation; user-select: none; }
+  button:active { background: #111; color: #fff; border-color: #111; }
+  button.fn { font-size: 13px; background: #fff; color: #52525b; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2 id="title">Verifikasi PIN</h2>
+  <p id="subtitle">Masukkan kode keamanan</p>
+  <div class="dots" id="dots"></div>
+  <div class="grid">
+    <button onclick="press('1')">1</button><button onclick="press('2')">2</button><button onclick="press('3')">3</button>
+    <button onclick="press('4')">4</button><button onclick="press('5')">5</button><button onclick="press('6')">6</button>
+    <button onclick="press('7')">7</button><button onclick="press('8')">8</button><button onclick="press('9')">9</button>
+    <button class="fn" onclick="cancelPin()">Batal</button>
+    <button onclick="press('0')">0</button>
+    <button class="fn" onclick="del()">Hapus</button>
+  </div>
+</div>
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+
+  const params = new URLSearchParams(location.search);
+  const mode = params.get('mode') || 'daily';
+  const MAX_LEN = mode === 'action' ? 12 : 4;
+
+  document.getElementById('title').textContent = mode === 'action' ? 'Verifikasi Tindakan' : 'Verifikasi Akses';
+  document.getElementById('subtitle').textContent = mode === 'action' ? 'Masukkan 12 digit kode keamanan' : 'Masukkan 4 digit PIN harian';
+
+  let buf = '';
+  const dotsEl = document.getElementById('dots');
+
+  function renderDots() {
+    dotsEl.innerHTML = '';
+    for (let i = 0; i < MAX_LEN; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < buf.length ? ' filled' : '');
+      dotsEl.appendChild(d);
+    }
+  }
+
+  function press(digit) {
+    if (buf.length >= MAX_LEN) return;
+    buf += digit;
+    renderDots();
+    if (buf.length === MAX_LEN) {
+      tg.sendData(JSON.stringify({ mode, pin: buf }));
+    }
+  }
+
+  function del() {
+    buf = buf.slice(0, -1);
+    renderDots();
+  }
+
+  function cancelPin() {
+    tg.close();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key >= '0' && e.key <= '9') press(e.key);
+    else if (e.key === 'Backspace') del();
+  });
+
+  renderDots();
+</script>
+</body>
+</html>
