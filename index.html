@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Verifikasi PIN</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { margin: 0; background: #fafafa; color: #111; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 16px; }
@@ -18,6 +17,7 @@
   button { background: #f4f4f5; color: #111; border: 1px solid #e4e4e7; border-radius: 8px; padding: 14px 0; font-size: 18px; font-weight: 500; cursor: pointer; touch-action: manipulation; user-select: none; }
   button:active { background: #111; color: #fff; border-color: #111; }
   button.fn { font-size: 13px; background: #fff; color: #52525b; }
+  .err { color: #dc2626; font-size: 13px; margin-top: 14px; min-height: 18px; }
 </style>
 </head>
 <body>
@@ -29,25 +29,28 @@
     <button onclick="press('1')">1</button><button onclick="press('2')">2</button><button onclick="press('3')">3</button>
     <button onclick="press('4')">4</button><button onclick="press('5')">5</button><button onclick="press('6')">6</button>
     <button onclick="press('7')">7</button><button onclick="press('8')">8</button><button onclick="press('9')">9</button>
-    <button class="fn" onclick="cancelPin()">Batal</button>
+    <button class="fn" onclick="clearAll()">Reset</button>
     <button onclick="press('0')">0</button>
     <button class="fn" onclick="del()">Hapus</button>
   </div>
+  <div class="err" id="err"></div>
 </div>
 <script>
-  const tg = window.Telegram.WebApp;
-  tg.ready();
-  tg.expand();
-
   const params = new URLSearchParams(location.search);
   const mode = params.get('mode') || 'daily';
+  const nonce = params.get('nonce') || '';
+  const botUser = params.get('bot') || '';
   const MAX_LEN = mode === 'action' ? 12 : 4;
+  const TARGET_HASH = mode === 'action'
+    ? '11e874dc5eb2a9b16cf39f02f5980f23b16ebcd55c82765115c5a749b2189937'
+    : '873440d096d3563434a395890f0a4f258a08823c979871f0f1053024609c7224';
 
   document.getElementById('title').textContent = mode === 'action' ? 'Verifikasi Tindakan' : 'Verifikasi Akses';
   document.getElementById('subtitle').textContent = mode === 'action' ? 'Masukkan 12 digit kode keamanan' : 'Masukkan 4 digit PIN harian';
 
   let buf = '';
   const dotsEl = document.getElementById('dots');
+  const errEl = document.getElementById('err');
 
   function renderDots() {
     dotsEl.innerHTML = '';
@@ -58,23 +61,34 @@
     }
   }
 
-  function press(digit) {
+  async function sha256(str) {
+    const data = new TextEncoder().encode(str);
+    const hash = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function press(digit) {
     if (buf.length >= MAX_LEN) return;
+    errEl.textContent = '';
     buf += digit;
     renderDots();
     if (buf.length === MAX_LEN) {
-      tg.sendData(JSON.stringify({ mode, pin: buf }));
+      const h = await sha256(buf);
+      if (h === TARGET_HASH) {
+        errEl.style.color = '#16a34a';
+        errEl.textContent = 'PIN benar. Mengalihkan ke Telegram...';
+        window.location.href = `https://t.me/${botUser}?start=pinok_${nonce}`;
+      } else {
+        errEl.style.color = '#dc2626';
+        errEl.textContent = 'PIN salah. Silakan ulangi.';
+        buf = '';
+        renderDots();
+      }
     }
   }
 
-  function del() {
-    buf = buf.slice(0, -1);
-    renderDots();
-  }
-
-  function cancelPin() {
-    tg.close();
-  }
+  function del() { buf = buf.slice(0, -1); renderDots(); }
+  function clearAll() { buf = ''; errEl.textContent = ''; renderDots(); }
 
   document.addEventListener('keydown', (e) => {
     if (e.key >= '0' && e.key <= '9') press(e.key);
